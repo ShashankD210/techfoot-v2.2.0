@@ -54,4 +54,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]" pip-audit
       - name: Audit installed dependencies
-        run: pip-audit --strict --skip-editable
+        run: |
+          python -m pip freeze --exclude-editable > "$RUNNER_TEMP/requirements-audit.txt"
+          pip-audit --strict --requirement "$RUNNER_TEMP/requirements-audit.txt"
