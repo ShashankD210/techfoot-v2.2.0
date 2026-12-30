@@ -62,7 +62,7 @@ Use `techfoot --help` for the complete CLI option list. If running from source, 
 - Resolved IP addresses are checked. Private, loopback, link-local, multicast, unspecified, and reserved destinations are blocked by default. Use `--allow-private-targets` only for systems you own or are explicitly authorized to assess on internal networks.
 - Redirect destinations are revalidated before fingerprint and favicon HTTP clients follow them, preventing those clients from silently redirecting to an internal address.
 - HTTP requests and response reads have timeouts/size limits. Active port scanning remains opt-in.
-- DNS checks occur before requests, but application-level validation cannot fully eliminate DNS-rebinding or time-of-check/time-of-use races. For high-assurance use, run scans from an isolated environment and enforce egress restrictions at the network layer.
+- DNS checks occur before requests, but application-level validation cannot fully eliminate DNS-rebinding or time-of-check/time-of-use races. For high-assurance use, run scans behind a controlled outbound proxy or firewall that validates destination IPs at connection time; see [Network-level egress controls](#network-level-egress-controls).
 
 ## CVE interpretation
 
@@ -84,13 +84,37 @@ TechFoot distinguishes NVD CPE-correlated results from broad keyword-only candid
 | `cve_engine.py` | NVD CPE resolution and CVE correlation |
 | `report.py` | JSON, Markdown, HTML, CSV, and optional PDF reports |
 
+## Network-level egress controls
+
+Application URL/DNS validation is defense in depth, not a complete DNS-rebinding
+or time-of-check/time-of-use defense. For high-assurance deployments:
+
+1. Run TechFoot in a dedicated VM, container, or network namespace.
+2. Deny direct outbound traffic from the scanner at the host/network firewall.
+3. Allow the scanner to reach only a managed egress proxy.
+4. Configure `HTTPS_PROXY` and `HTTP_PROXY` to use that proxy. Configure
+   `NO_PROXY` narrowly (ideally empty for scans).
+5. Make the proxy resolve each destination itself and reject loopback, link-local,
+   RFC1918, IPv6 ULA, IPv4/IPv6-mapped private, multicast, reserved, and cloud
+   metadata ranges at connection time. Re-check every new connection and redirect.
+6. Permit only the authorized target hostnames/IPs and the enrichment services
+   required by the scan (NVD, CISA KEV, and Certificate Transparency). Log and
+   alert on denied destinations.
+
+A proxy that only checks hostname strings is insufficient: enforce the policy
+against the actual resolved destination address when the TCP connection is made.
+For internal assessments, create a separate policy with explicit internal target
+allowlists rather than disabling the default protections globally. TechFoot does
+not install firewall rules or operate the proxy; these controls must be provided
+by the deployment environment.
+
 ## Reports and data handling
 
 The CLI writes report files using the selected `--output` prefix (default: `techfoot_report`). Generated reports and target lists are local assessment data and are intentionally excluded from version control by `.gitignore`. Choose an output location appropriate for the sensitivity of your findings, and review reports before sharing them.
 
 ## Quality and maintenance
 
-GitHub Actions runs tests, source compilation and package builds on Python 3.8, 3.10 and 3.12 for pushes and pull requests. Dependabot checks Python dependencies and GitHub Actions weekly, and CI runs a pip-audit vulnerability check against the installed dependency set. Review update pull requests and security advisories before merging.
+GitHub Actions runs tests, source compilation and package builds on Python 3.8, 3.10 and 3.12 for pushes and pull requests. Dependabot checks Python dependencies and GitHub Actions weekly, and CI runs a pip-audit vulnerability check against the installed dependency set. Actions are pinned to verified commit SHAs. Tag-based releases publish source/wheel artifacts and GitHub build-provenance attestations; verify attestations before trusting downloaded artifacts. The CLI supports `--log-format json` and `--log-file PATH`, and returns a non-zero exit status if any target scan fails. Review update pull requests and security advisories before merging.
 
 ## Development
 
