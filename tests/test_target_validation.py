@@ -30,6 +30,14 @@ class TargetValidationTests(unittest.TestCase):
             with self.assertRaises(TargetValidationError):
                 validate_target_url("internal.example")
 
+    def test_blocks_mixed_public_and_private_dns_answers(self):
+        with patch("techfoot.target_validation.socket.getaddrinfo", return_value=[
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.8", 443)),
+        ]):
+            with self.assertRaises(TargetValidationError):
+                validate_target_url("mixed.example")
+
     def test_private_dns_requires_explicit_opt_in(self):
         with patch("techfoot.target_validation.socket.getaddrinfo", return_value=[
             (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.8", 443))
