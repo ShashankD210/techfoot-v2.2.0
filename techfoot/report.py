@@ -134,6 +134,11 @@ def build_report(target, detections, cve_results, cpe_map, extras, elapsed):
                 "description": cve.description[:400],
                 "references": cve.references,
                 "match_type": cve.match_type,
+                "match_note": (
+                    "CPE-correlated; verify affected-version and configuration applicability."
+                    if cve.match_type == "cpe" else
+                    "Keyword candidate only; product/version applicability is unverified."
+                ),
                 "known_exploited": False,   # filled in below if KEV data is available
             }
             entry["cves"].append(cve_entry)
