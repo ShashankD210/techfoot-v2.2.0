@@ -2,7 +2,7 @@ import json
 import logging
 import unittest
 
-from techfoot.logging_utils import JsonFormatter
+from techfoot.logging_utils import JsonFormatter, redact_target
 
 
 class StructuredLoggingTests(unittest.TestCase):
@@ -16,6 +16,12 @@ class StructuredLoggingTests(unittest.TestCase):
         self.assertEqual(payload["event"], "scan_completed")
         self.assertEqual(payload["target"], "https://example.test")
         self.assertEqual(payload["duration_seconds"], 1.25)
+
+    def test_target_query_and_fragment_are_redacted(self):
+        self.assertEqual(
+            redact_target("https://example.test/path?token=secret#section"),
+            "https://example.test/path",
+        )
 
 
 if __name__ == "__main__":

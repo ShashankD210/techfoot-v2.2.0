@@ -319,7 +319,7 @@ def main():
         except Exception as exc:
             failures.append(targets[0])
             log_event(logger, logging.ERROR, "scan_failed", target=targets[0],
-                      error_type=type(exc).__name__, error=str(exc))
+                      error_type=type(exc).__name__)
             safe_print(f"[!] Scan of {targets[0]} failed: {exc}", file=sys.stderr)
     else:
         safe_print(f"[*] Scanning {len(targets)} targets with {args.workers} concurrent workers...")
@@ -332,7 +332,7 @@ def main():
                 except Exception as e:
                     failures.append(t)
                     log_event(logger, logging.ERROR, "scan_failed", target=t,
-                              error_type=type(e).__name__, error=str(e))
+                              error_type=type(e).__name__)
                     safe_print(f"[!] Scan of {t} failed: {e}", file=sys.stderr)
 
     all_files = []
