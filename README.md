@@ -122,7 +122,6 @@ GitHub Actions runs tests, source compilation and package builds on Python 3.8, 
 python -m compileall -q techfoot techfoot_cli.py
 python -m pip install -e ".[dev]"
 python -m pytest -q
-python -m compileall -q techfoot techfoot_cli.py
 techfoot --help
 ```
 
