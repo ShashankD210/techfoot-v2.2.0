@@ -127,8 +127,9 @@ class TechFingerprinter:
         ("x-vercel-id", None, "Hosting", "Vercel"),
     ]
 
-    def __init__(self, target_url, timeout=10, verify_tls=True, user_agent=None):
-        self.target_url = target_url if target_url.startswith("http") else "https://" + target_url
+    def __init__(self, target_url, timeout=10, verify_tls=True, user_agent=None, allow_private=False):
+        self.allow_private = allow_private
+        self.target_url = validate_target_url(target_url, allow_private=self.allow_private)
         self.timeout = timeout
         self.detections = {}
         self.raw_headers = {}

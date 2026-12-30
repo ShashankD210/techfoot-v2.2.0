@@ -90,7 +90,7 @@ The CLI writes report files using the selected `--output` prefix (default: `tech
 
 ## Quality and maintenance
 
-GitHub Actions runs tests, source compilation and package builds on Python 3.8, 3.10 and 3.12 for pushes and pull requests. Dependabot checks Python dependencies and GitHub Actions weekly. Review update pull requests and security advisories before merging.
+GitHub Actions runs tests, source compilation and package builds on Python 3.8, 3.10 and 3.12 for pushes and pull requests. Dependabot checks Python dependencies and GitHub Actions weekly, and CI runs a pip-audit vulnerability check against the installed dependency set. Review update pull requests and security advisories before merging.
 
 ## Development
 
