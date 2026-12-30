@@ -98,7 +98,7 @@ class CliEndToEndTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             target_file = os.path.join(directory, "targets.txt")
             with open(target_file, "w", encoding="utf-8") as stream:
-                stream.write("https://one.example\\nhttps://two.example\\n")
+                stream.write("https://one.example\nhttps://two.example\n")
             argv = [
                 "techfoot", "--file", target_file, "--workers", "2",
                 "--no-cve", "--no-dns", "--no-subdomains", "--no-whois",
