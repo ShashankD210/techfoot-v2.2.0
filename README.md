@@ -1,161 +1,83 @@
-# techfoot v2.2.0 — Advanced Technology Footprinting & OSINT CVE Correlation Toolkit
+# TechFoot 2.2.0 — Technology Footprinting & OSINT CVE Correlation
 
-A passive, authorized-recon toolkit for identifying a target's technology
-stack from public information and correlating it with known vulnerabilities.
-Pure Python 3 standard library for core functionality; optional `weasyprint`
-dependency for PDF report generation.
+TechFoot is a Python toolkit for identifying a target's web technology stack from public information and correlating detected products with known vulnerabilities. Core functionality uses the Python standard library; PDF export is optional.
 
-## ⚠️ Legal / Ethical Use
+## Legal and ethical use
 
-Only run this against systems you **own** or are **explicitly authorized**
-to test (a bug bounty program's in-scope assets, a signed pentest
-agreement, your own infrastructure). This toolkit does reconnaissance and
-public-record lookups only — it does not exploit, brute-force, or run
-intrusive scans. Unauthorized scanning of third-party systems can be
-illegal in many jurisdictions.
+Use TechFoot only against systems you own or are explicitly authorized to assess, including assets explicitly in scope under a bug-bounty program or written penetration-test agreement. The default workflow performs HTTP requests and public-record lookups. The optional `--ports` mode makes active TCP connections and must only be used with explicit authorization. You are responsible for complying with applicable laws, contracts, and program scope.
 
-## Installation
+## Requirements and installation
+
+- Python 3.8 or newer.
+- Optional PDF export: WeasyPrint (install with the `pdf` extra).
 
 ```bash
-# Basic install (core only, no PDF support)
-pip install .
-
-# With PDF report generation
-pip install ".[pdf]"
-
-# Or run directly without installing
-python3 techfoot_cli.py -u https://example.com
+python -m pip install .
+# Optional PDF support
+python -m pip install ".[pdf]"
 ```
 
-## What it does
+Run from a checkout without installing:
 
-| Module | Capability |
-|---|---|
-| `fingerprint.py` | Detects web server, language/framework, CMS, JS libraries via headers, HTML, cookies, and well-known paths |
-| `security_headers.py` | Grades HTTP security headers (HSTS, CSP, X-Frame-Options, etc.) like securityheaders.com |
-| `tls_analysis.py` | Inspects the TLS certificate (issuer, SANs, expiry) and probes for legacy TLS 1.0/1.1 support |
-| `favicon_hash.py` | Computes a Shodan-style MurmurHash3 favicon hash for internet-wide pivoting (`http.favicon.hash:<n>`) |
-| `osint_recon.py` | Enumerates DNS records (via DNS-over-HTTPS) and subdomains (via Certificate Transparency logs on crt.sh — 100% passive, never touches the target) |
-| `whois_lookup.py` | WHOIS domain registration lookup (registrar, dates, name servers) |
-| `kev_check.py` | Cross-references found CVEs against CISA's Known Exploited Vulnerabilities catalog |
-| `port_scan.py` | Opt-in active TCP-connect scan + banner grab of common ports |
-| `cve_engine.py` | Resolves detected products to official CPEs and queries the NVD CVE database, with keyword-search fallback and rate-limit backoff |
-| `report.py` | Builds a risk-scored report and renders it as JSON, Markdown, HTML, CSV, or PDF |
+```bash
+python3 techfoot_cli.py --url https://example.com
+```
 
-## Setup
+## Configuration
 
 ```bash
 cp .env.example .env
-cp targets.example.txt targets.txt
-# Edit .env and paste in your real NVD API key (optional but recommended)
-# Edit targets.txt and add your authorized targets
+# Add your NVD API key to .env if you have one.
 ```
 
-## NVD API key setup
-
-NVD's public CVE lookup rate limit is only 5 requests/30s without a key,
-50/30s with one — worth setting up if you're scanning more than a
-handful of technologies.
-
-Key resolution order (first found wins): `--nvd-api-key` CLI flag >
-`TECHFOOT_NVD_API_KEY` or `NVD_API_KEY` environment variable > `.env`
-file in the working directory.
-
-Get a free key (instant, no approval wait): https://nvd.nist.gov/developers/request-an-api-key
-
-Note: `.env.example` ships with a randomly generated *placeholder* value
-so you can see the expected format (NVD issues keys as UUIDv4 strings).
-It is not a working credential — NVD validates every key server-side, so
-a random string just behaves like having no key at all. There's no way
-to generate a real, working key locally; it has to come from NIST.
+The NVD API key is optional. TechFoot resolves it in this order: `--nvd-api-key`, `TECHFOOT_NVD_API_KEY`, `NVD_API_KEY`, then `.env` in the current directory or package parent. Obtain a key from the [NVD API key page](https://nvd.nist.gov/developers/request-an-api-key). Never commit your real `.env` file.
 
 ## Quick start
 
 ```bash
-# Single target, full scan (fingerprint + headers + TLS + favicon + DNS + subdomains + CVEs)
-python3 techfoot_cli.py -u https://example.com
+# One target
+techfoot --url https://example.com
 
-# Multiple targets from a file, 4 at a time
-python3 techfoot_cli.py -f targets.txt --workers 4
+# Multiple authorized targets (one URL per line)
+techfoot --file targets.txt --workers 4
 
-# Fingerprint + CVEs only, skip the slower recon steps
-python3 techfoot_cli.py -u https://example.com --no-subdomains --no-tls-legacy-check --no-dns --no-whois
+# Skip selected, slower enrichment steps
+techfoot --url https://example.com --no-subdomains --no-tls-legacy-check --no-dns --no-whois
 
-# Fingerprint only, no CVE lookups at all
-python3 techfoot_cli.py -u https://example.com --no-cve
+# Fingerprinting without CVE lookups
+techfoot --url https://example.com --no-cve
 
-# With a free NVD API key (raises rate limit from 5 to 50 requests/30s)
-python3 techfoot_cli.py -u https://example.com --nvd-api-key YOUR_KEY
-
-# Scan an IP address
-python3 techfoot_cli.py -u 93.184.216.34
+# Opt-in active TCP connect scan (authorized targets only)
+techfoot --url https://example.com --ports
 ```
 
-## Output
+Use `techfoot --help` for the complete CLI option list. If running from source, replace `techfoot` with `python3 techfoot_cli.py`.
 
-Writes five files from the `-o/--output` prefix (default `techfoot_report`):
-- `.json` — full machine-readable report
-- `.md` — Markdown report
-- `.html` — styled, dark-mode HTML report with a risk-score badge and per-CVE severity coloring
-- `.csv` — flat CVE-per-row export for spreadsheets
-- `.pdf` — printable PDF version of the HTML report (requires `weasyprint`)
+## Capabilities
 
-## All CLI flags
+| Module | Capability |
+|---|---|
+| `fingerprint.py` | Technology detection from HTTP headers, HTML, cookies, and selected well-known paths |
+| `security_headers.py` | HTTP security-header presence and configuration grading |
+| `tls_analysis.py` | TLS certificate inspection and optional legacy protocol checks |
+| `favicon_hash.py` | Shodan-compatible favicon MurmurHash3 fingerprint |
+| `osint_recon.py` | DNS-over-HTTPS records and Certificate Transparency subdomain discovery |
+| `whois_lookup.py` | Domain registration metadata lookup |
+| `kev_check.py` | CISA Known Exploited Vulnerabilities enrichment |
+| `port_scan.py` | Optional active TCP connect checks for common ports |
+| `cve_engine.py` | NVD CPE resolution and CVE correlation |
+| `report.py` | JSON, Markdown, HTML, CSV, and optional PDF reports |
 
-```
--u, --url URL             Single target URL or IP address
--f, --file FILE            File with one target URL per line
--o, --output PREFIX        Output file prefix (default: techfoot_report)
---workers N                 Concurrent scans when using -f (default: 3)
---no-cve                    Skip CVE correlation
---no-probe                  Skip well-known-path probing
---no-headers                 Skip security header grading
---no-tls                     Skip TLS certificate analysis
---no-tls-legacy-check        Skip legacy TLS 1.0/1.1 protocol probing
---no-favicon                 Skip favicon hashing
---no-dns                     Skip DNS record enumeration
---no-subdomains               Skip Certificate-Transparency subdomain enumeration
---no-whois                   Skip WHOIS registration lookup
---no-kev                     Skip CISA KEV cross-reference
---ports                      ACTIVE SCAN: TCP-connect scan + banner grab of common ports
---nvd-api-key KEY             NVD API key
---max-cves N                  Max CVEs fetched per technology (default: 5)
---insecure                    Skip TLS certificate verification on requests
+## Reports and data handling
+
+The CLI writes report files using the selected `--output` prefix (default: `techfoot_report`). Generated reports and target lists are local assessment data and are intentionally excluded from version control by `.gitignore`. Choose an output location appropriate for the sensitivity of your findings, and review reports before sharing them.
+
+## Development
+
+```bash
+python -m compileall -q techfoot techfoot_cli.py
+python -m pip install .
+techfoot --help
 ```
 
-## Design notes
-
-- **CPE-precise CVE matching.** Rather than a plain keyword search (which
-  returns false positives — e.g. searching "PHP 7.4" also matches CVEs that
-  merely *mention* PHP and 7.4 somewhere), the tool first resolves each
-  detected product/version to an official NVD CPE URI, then queries CVEs
-  against that exact CPE. Falls back to keyword search when no confident
-  CPE match exists.
-- **Rate-limit aware.** The NVD client backs off exponentially on HTTP 429
-  and paces requests to stay under the public rate limit.
-- **All passive by default.** Subdomain enumeration uses Certificate
-  Transparency logs (crt.sh), not active brute-forcing. Well-known-path
-  probing only requests a small, fixed list of common paths (can be
-  disabled with `--no-probe`).
-- **Risk scoring.** Aggregates all discovered CVEs into a single 0–100
-  score, weighted by severity and dampened so a pile of low-severity
-  findings doesn't outrank a couple of criticals.
-- **No mandatory third-party dependencies.** Core functionality uses only
-  the Python standard library. Favicon hashing reimplements MurmurHash3
-  (x86, 32-bit) in pure Python instead of requiring `mmh3`; DNS lookups
-  use DNS-over-HTTPS over `urllib` instead of `dnspython`.
-- **PDF reports.** Optional WeasyPrint integration produces print-ready
-  PDF reports with a single flag (`pip install ".[pdf]"`).
-- **Packaged project.** `pyproject.toml` is included for standard Python
-  packaging and editable installs (`pip install -e .`).
-
-## Extending it
-
-- Add more fingerprint signatures in `fingerprint.py`
-  (`JS_LIBRARY_SIGNATURES`, `META_GENERATOR_SIGNATURES`, `COOKIE_SIGNATURES`,
-  `WELL_KNOWN_PATHS`).
-- Swap or add another CVE source in `cve_engine.py` (e.g. Vulners, OSV.dev,
-  GitHub Advisory Database) alongside NVD.
-- `osint_recon.py`'s `enumerate_subdomains_crtsh` can be combined with
-  passive DNS sources (e.g. SecurityTrails, if you have an API key) for
-  broader subdomain coverage.
+Contributions should include focused tests for changed behavior. Keep active network operations opt-in, bounded by timeouts, and limited to authorized targets.

@@ -1,21 +1,22 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+| Version | Support status |
+|---|---|
+| 2.2.x | Supported |
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Security fixes are provided for the latest maintained 2.2.x release. Older versions should be upgraded before reporting an issue against them.
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-Use this section to tell people how to report a vulnerability.
+Please do not disclose exploitable vulnerabilities in a public issue.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Use GitHub's **Report a vulnerability** / private vulnerability reporting feature for this repository when it is enabled. If private reporting is unavailable, contact the repository maintainers privately through their GitHub profile and include:
+
+- A concise description and potential impact.
+- Affected version, commit, and relevant configuration.
+- Reproduction steps or a proof of concept that does not access third-party data.
+- Any suggested mitigation.
+
+Please allow maintainers a reasonable opportunity to investigate and coordinate a fix before public disclosure. Do not include real API keys, credentials, customer data, or sensitive scan results in a report.

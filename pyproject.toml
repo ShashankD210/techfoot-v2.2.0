@@ -1,13 +1,13 @@
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]
-build-backend = "setuptools.backends.legacy:build"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "techfoot"
 version = "2.2.0"
-description = "Advanced Technology Footprinting & OSINT CVE Correlation Toolkit"
+description = "Technology Footprinting and OSINT CVE Correlation Toolkit"
 readme = "README.md"
-license = {text = "MIT"}
+license = {text = "Apache-2.0"}
 authors = [
     {name = "TechFoot Contributors"}
 ]
@@ -16,7 +16,7 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Information Technology",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.8",
@@ -37,11 +37,10 @@ pdf = ["weasyprint"]
 techfoot = "techfoot_cli:main"
 
 [project.urls]
-Homepage = "https://github.com/techfoot/techfoottoolkit"
-Repository = "https://github.com/techfoot/techfoottoolkit"
+Homepage = "https://github.com/ShashankD210/techfoot-v2.2.0"
+Repository = "https://github.com/ShashankD210/techfoot-v2.2.0"
+Issues = "https://github.com/ShashankD210/techfoot-v2.2.0/issues"
 
 [tool.setuptools]
 packages = ["techfoot"]
-
-[tool.setuptools.package-data]
-techfoot = ["py.typed"]
+py-modules = ["techfoot_cli"]
