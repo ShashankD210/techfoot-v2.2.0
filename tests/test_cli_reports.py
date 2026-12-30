@@ -45,5 +45,43 @@ class AtomicReportWriteTests(unittest.TestCase):
             self.assertFalse(os.path.exists(prefix + ".pdf"))
 
 
+class CliEndToEndTests(unittest.TestCase):
+    def _run_cli(self, scan_side_effect=None, report_side_effect=None):
+        argv = [
+            "techfoot", "--url", "https://example.com",
+            "--no-cve", "--no-dns", "--no-subdomains", "--no-whois",
+            "--no-tls", "--no-favicon", "--no-headers", "--no-probe",
+            "--output", "unused-report",
+        ]
+        report = {"risk_summary": {"level": "LOW", "score": 0}, "total_cves": 0}
+        with patch("sys.argv", argv), \
+             patch.object(techfoot_cli, "configure_logging"), \
+             patch.object(techfoot_cli, "resolve_nvd_api_key", return_value=None), \
+             patch.object(techfoot_cli, "validate_target_url", side_effect=lambda value, **kwargs: value), \
+             patch.object(techfoot_cli, "scan_target", side_effect=scan_side_effect or [report]) as scan, \
+             patch.object(techfoot_cli, "write_reports", side_effect=report_side_effect or [["unused-report.json"]]) as writer, \
+             patch.object(techfoot_cli, "safe_print"):
+            result = techfoot_cli.main()
+        return result, scan, writer
+
+    def test_cli_success_scans_and_writes_reports(self):
+        result, scan, writer = self._run_cli()
+        self.assertEqual(result, 0)
+        scan.assert_called_once()
+        writer.assert_called_once()
+
+    def test_cli_scan_failure_returns_nonzero_and_skips_report_write(self):
+        result, scan, writer = self._run_cli(scan_side_effect=RuntimeError("simulated scan failure"))
+        self.assertEqual(result, 1)
+        scan.assert_called_once()
+        writer.assert_not_called()
+
+    def test_cli_report_write_failure_returns_nonzero(self):
+        result, scan, writer = self._run_cli(report_side_effect=OSError("simulated disk failure"))
+        self.assertEqual(result, 1)
+        scan.assert_called_once()
+        writer.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

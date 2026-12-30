@@ -112,6 +112,12 @@ by the deployment environment.
 
 The CLI writes report files using the selected `--output` prefix (default: `techfoot_report`). Each report is written to a temporary file in the destination directory and atomically replaces its final path only after the write completes, preventing interrupted writes from leaving truncated individual reports. Generated reports and target lists are local assessment data and are intentionally excluded from version control by `.gitignore`. Choose an output location appropriate for the sensitivity of your findings, and review reports before sharing them.
 
+## Automated security maintenance
+
+The regular CI workflow audits dependencies on every pull request and push to `main`. A separate scheduled dependency audit also runs every Monday and can be started manually from the Actions tab. A detected vulnerability fails the scheduled workflow and is surfaced in GitHub Actions so maintainers can investigate and update the affected dependency.
+
+The CLI regression suite exercises successful scans, scan failures, and report-write failures using mocked network-facing scanner components; it does not send requests to external targets.
+
 ## Quality and maintenance
 
 GitHub Actions runs tests, source compilation and package builds on Python 3.8, 3.10 and 3.12 for pushes and pull requests. Dependabot checks Python dependencies and GitHub Actions weekly, and CI runs a pip-audit vulnerability check against the installed dependency set. Actions are pinned to verified commit SHAs. Tag-based releases publish source/wheel artifacts, a `SHA256SUMS` manifest, and GitHub build-provenance attestations; verify checksums and attestations before trusting downloaded artifacts. NVD requests retry transient rate-limit/server/network failures with bounded backoff, and structured logs redact URL query strings. The CLI supports `--log-format json` and `--log-file PATH`, and returns a non-zero exit status if any target scan fails. Review update pull requests and security advisories before merging.
