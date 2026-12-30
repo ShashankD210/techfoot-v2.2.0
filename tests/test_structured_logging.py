@@ -1,0 +1,22 @@
+import json
+import logging
+import unittest
+
+from techfoot.logging_utils import JsonFormatter
+
+
+class StructuredLoggingTests(unittest.TestCase):
+    def test_json_formatter_includes_scan_context(self):
+        record = logging.LogRecord("techfoot", logging.INFO, "", 0,
+                                   "scan_completed", (), None)
+        record.event = "scan_completed"
+        record.target = "https://example.test"
+        record.duration_seconds = 1.25
+        payload = json.loads(JsonFormatter().format(record))
+        self.assertEqual(payload["event"], "scan_completed")
+        self.assertEqual(payload["target"], "https://example.test")
+        self.assertEqual(payload["duration_seconds"], 1.25)
+
+
+if __name__ == "__main__":
+    unittest.main()
