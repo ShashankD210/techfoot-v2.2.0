@@ -120,7 +120,8 @@ def scan_target(url, args):
 
     # 4. Favicon hash
     if not args.no_favicon:
-        fav = fetch_favicon_hash(url, ssl_context=fp.ssl_context,\n                                         allow_private=args.allow_private_targets)
+        fav = fetch_favicon_hash(url, ssl_context=fp.ssl_context,
+                                 allow_private=args.allow_private_targets)
         if fav:
             extras["favicon"] = fav
             safe_print(f"[+] Favicon hash: {fav['hash']}  (Shodan pivot: {fav['shodan_query']})")
