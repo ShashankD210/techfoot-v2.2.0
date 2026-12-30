@@ -38,7 +38,7 @@ Do not commit incident artifacts, credentials, target lists, or raw sensitive sc
 
 The workflows in this repository provide automated checks, but several protections must be enabled in GitHub repository settings:
 
-- **Code scanning:** The CodeQL workflow in `.github/workflows/codeql.yml` runs on pushes and pull requests to `main`, weekly, and on demand. Review findings in the repository's Security tab. Resolve high-confidence alerts before release.
+- **Code scanning:** GitHub's CodeQL default-setup runs were observed for Python and GitHub Actions during this review. Keep the existing default setup enabled and review findings in the repository's Security tab. Avoid adding a second advanced CodeQL workflow for the same languages unless you deliberately switch configurations; default and advanced setup should not be maintained simultaneously.
 - **Secret scanning and push protection:** Enable both under **Settings → Advanced Security** where available. Keep push protection enabled so detected credentials are blocked before they enter repository history. If a secret is exposed, revoke it at the issuing service first; deleting the commit does not invalidate the credential.
 - **Private vulnerability reporting:** Enable it under **Settings → Security → Advisories** so reporters can disclose vulnerabilities privately.
 - **Branch protection:** Protect `main`, require pull requests and at least one independent approval where a second maintainer is available, dismiss stale approvals after new commits, require conversation resolution, and require the CI checks (Python 3.8, Python 3.10, Python 3.12, and Dependency vulnerability audit). Require branches to be up to date before merging where practical, and block force pushes and branch deletion.
