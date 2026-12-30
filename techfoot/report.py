@@ -173,7 +173,8 @@ def render_markdown(report):
                  f"{risk['critical']} critical / {risk['high']} high / "
                  f"{risk['medium']} medium / {risk['low']} low")
     lines.append("")
-    lines.append("> ⚠️ Passive/authorized-recon results only. Verify manually before acting.")
+    lines.append("> ⚠️ CPE correlation is not proof of exploitability; keyword-only matches are unverified candidates.")
+    lines.append(f"**Evidence counts:** {risk.get('cpe_correlated', 0)} CPE-correlated result(s); {risk.get('keyword_candidates', 0)} keyword-only candidate(s).")
     lines.append("")
 
     extras = report.get("extras", {})
@@ -325,7 +326,7 @@ def render_markdown(report):
 def render_html(report):
     risk = report["risk_summary"]
     risk_color = {"Critical": "#7f1d1d", "High": "#dc2626", "Medium": "#d97706",
-                  "Low": "#65a30d", "Informational": "#0891b2", "None": "#6b7280"}.get(risk["level"], "#6b7280")
+                  "Low": "#65a30d", "Informational": "#0891b2", "None": "#6b7280", "Unverified": "#6b7280"}.get(risk["level"], "#6b7280")
 
     tech_blocks = []
     for tech in report["technologies_detected"]:
@@ -344,7 +345,7 @@ def render_html(report):
               <td>{_esc(cve['match_type'])}</td>
               <td>{_esc(cve['published'][:10])}</td>
               <td>{kev_badge}</td>
-              <td>{_esc(summary)}</td>
+              <td>{_esc(summary)}<div class="muted">{_esc(cve.get('match_note', 'Verify applicability manually.'))}</div></td>
             </tr>"""
         cve_table = f"""
             <table>
