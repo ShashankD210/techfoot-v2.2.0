@@ -108,6 +108,20 @@ allowlists rather than disabling the default protections globally. TechFoot does
 not install firewall rules or operate the proxy; these controls must be provided
 by the deployment environment.
 
+## Release artifact verification
+
+After downloading a release, verify both its file hashes and GitHub build provenance before installation. The repository's **Verify published release** workflow can do both: open Actions, select that workflow, choose **Run workflow**, and enter the release tag (for example, `v2.2.0`). It downloads the release assets, checks `SHA256SUMS`, and runs `gh attestation verify` against each distributable artifact.
+
+For manual verification with GitHub CLI:
+
+```bash
+gh release download v2.2.0 --repo ShashankD210/techfoot-v2.2.0 --dir release
+(cd release && sha256sum --check SHA256SUMS)
+gh attestation verify release/techfoot-2.2.0-py3-none-any.whl --repo ShashankD210/techfoot-v2.2.0
+```
+
+Use the actual wheel filename from the downloaded release. A valid checksum detects accidental or malicious file changes relative to the published manifest; provenance verification additionally checks the artifact's GitHub attestation and repository identity.
+
 ## Reports and data handling
 
 The CLI writes report files using the selected `--output` prefix (default: `techfoot_report`). Each report is written to a temporary file in the destination directory and atomically replaces its final path only after the write completes, preventing interrupted writes from leaving truncated individual reports. Generated reports and target lists are local assessment data and are intentionally excluded from version control by `.gitignore`. Choose an output location appropriate for the sensitivity of your findings, and review reports before sharing them.

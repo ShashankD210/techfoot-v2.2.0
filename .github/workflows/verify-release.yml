@@ -1,0 +1,49 @@
+name: Verify published release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag, for example v2.2.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  attestations: read
+
+jobs:
+  verify:
+    name: Verify release checksums and provenance
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          release_dir="$RUNNER_TEMP/techfoot-release"
+          mkdir -p "$release_dir"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$release_dir"
+          test -s "$release_dir/SHA256SUMS"
+          echo "RELEASE_DIR=$release_dir" >> "$GITHUB_ENV"
+
+      - name: Verify SHA-256 checksums
+        run: |
+          cd "$RELEASE_DIR"
+          sha256sum --check SHA256SUMS
+
+      - name: Verify GitHub build provenance attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          found=0
+          for artifact in "$RELEASE_DIR"/*; do
+            [ -f "$artifact" ] || continue
+            [ "$(basename "$artifact")" = "SHA256SUMS" ] && continue
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY"
+            found=1
+          done
+          test "$found" -eq 1

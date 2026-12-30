@@ -388,7 +388,7 @@ def main():
         except Exception as exc:
             failures.append(target)
             log_event(logger, logging.ERROR, "report_write_failed", target=target,
-                      error_type=type(exc).__name__, error=str(exc))
+                      error_type=type(exc).__name__)
             safe_print(f"[!] Could not write reports for {target}: {exc}", file=sys.stderr)
 
     safe_print(f"\n[+] All scans complete. {len(reports)}/{len(targets)} succeeded.")

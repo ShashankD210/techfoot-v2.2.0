@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from contextlib import ExitStack
 from unittest.mock import patch
 
 import techfoot_cli
@@ -30,11 +31,12 @@ class AtomicReportWriteTests(unittest.TestCase):
         report = {"example": True}
         with tempfile.TemporaryDirectory() as directory:
             prefix = os.path.join(directory, "scan")
-            with patch.object(techfoot_cli, "render_json", return_value='{"x": 1}'), \
-                 patch.object(techfoot_cli, "render_markdown", return_value="# Scan"), \
-                 patch.object(techfoot_cli, "render_html", return_value="<p>Scan</p>"), \
-                 patch.object(techfoot_cli, "render_csv", return_value="x\\n1\\n"), \
-                 patch.object(techfoot_cli, "render_pdf", return_value=False):
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(techfoot_cli, "render_json", return_value='{"x": 1}'))
+                stack.enter_context(patch.object(techfoot_cli, "render_markdown", return_value="# Scan"))
+                stack.enter_context(patch.object(techfoot_cli, "render_html", return_value="<p>Scan</p>"))
+                stack.enter_context(patch.object(techfoot_cli, "render_csv", return_value="x\\n1\\n"))
+                stack.enter_context(patch.object(techfoot_cli, "render_pdf", return_value=False))
                 written = techfoot_cli.write_reports(report, prefix)
             self.assertEqual(
                 written,
@@ -54,13 +56,18 @@ class CliEndToEndTests(unittest.TestCase):
             "--output", "unused-report",
         ]
         report = {"risk_summary": {"level": "LOW", "score": 0}, "total_cves": 0}
-        with patch("sys.argv", argv), \
-             patch.object(techfoot_cli, "configure_logging"), \
-             patch.object(techfoot_cli, "resolve_nvd_api_key", return_value=None), \
-             patch.object(techfoot_cli, "validate_target_url", side_effect=lambda value, **kwargs: value), \
-             patch.object(techfoot_cli, "scan_target", side_effect=scan_side_effect or [report]) as scan, \
-             patch.object(techfoot_cli, "write_reports", side_effect=report_side_effect or [["unused-report.json"]]) as writer, \
-             patch.object(techfoot_cli, "safe_print"):
+        with ExitStack() as stack:
+            stack.enter_context(patch("sys.argv", argv))
+            stack.enter_context(patch.object(techfoot_cli, "configure_logging"))
+            stack.enter_context(patch.object(techfoot_cli, "resolve_nvd_api_key", return_value=None))
+            stack.enter_context(patch.object(techfoot_cli, "validate_target_url", side_effect=lambda value, **kwargs: value))
+            scan = stack.enter_context(patch.object(
+                techfoot_cli, "scan_target", side_effect=scan_side_effect or [report]
+            ))
+            writer = stack.enter_context(patch.object(
+                techfoot_cli, "write_reports", side_effect=report_side_effect or [["unused-report.json"]]
+            ))
+            stack.enter_context(patch.object(techfoot_cli, "safe_print"))
             result = techfoot_cli.main()
         return result, scan, writer
 
@@ -76,11 +83,40 @@ class CliEndToEndTests(unittest.TestCase):
         scan.assert_called_once()
         writer.assert_not_called()
 
-    def test_cli_report_write_failure_returns_nonzero(self):
-        result, scan, writer = self._run_cli(report_side_effect=OSError("simulated disk failure"))
+    def test_cli_report_write_failure_returns_nonzero_without_logging_exception_text(self):
+        with patch.object(techfoot_cli, "log_event") as event:
+            result, scan, writer = self._run_cli(
+                report_side_effect=OSError("secret-bearing disk error")
+            )
         self.assertEqual(result, 1)
         scan.assert_called_once()
         writer.assert_called_once()
+        self.assertNotIn("error", event.call_args.kwargs)
+
+    def test_cli_scans_multiple_targets_and_writes_each_report(self):
+        report = {"risk_summary": {"level": "LOW", "score": 0}, "total_cves": 0}
+        with tempfile.TemporaryDirectory() as directory:
+            target_file = os.path.join(directory, "targets.txt")
+            with open(target_file, "w", encoding="utf-8") as stream:
+                stream.write("https://one.example\nhttps://two.example\n")
+            argv = [
+                "techfoot", "--file", target_file, "--workers", "2",
+                "--no-cve", "--no-dns", "--no-subdomains", "--no-whois",
+                "--no-tls", "--no-favicon", "--no-headers", "--no-probe",
+                "--output", os.path.join(directory, "scan"),
+            ]
+            with ExitStack() as stack:
+                stack.enter_context(patch("sys.argv", argv))
+                stack.enter_context(patch.object(techfoot_cli, "configure_logging"))
+                stack.enter_context(patch.object(techfoot_cli, "resolve_nvd_api_key", return_value=None))
+                stack.enter_context(patch.object(techfoot_cli, "validate_target_url", side_effect=lambda value, **kwargs: value))
+                scan = stack.enter_context(patch.object(techfoot_cli, "scan_target", return_value=report))
+                writer = stack.enter_context(patch.object(techfoot_cli, "write_reports", return_value=["report.json"]))
+                stack.enter_context(patch.object(techfoot_cli, "safe_print"))
+                result = techfoot_cli.main()
+            self.assertEqual(result, 0)
+            self.assertEqual(scan.call_count, 2)
+            self.assertEqual(writer.call_count, 2)
 
 
 if __name__ == "__main__":
