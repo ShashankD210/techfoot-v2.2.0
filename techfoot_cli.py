@@ -341,8 +341,14 @@ def main():
             prefix = args.output
         else:
             prefix = f"{args.output}_{sanitize_filename(target)}"
-        files = write_reports(report, prefix)
-        all_files.extend(files)
+        try:
+            files = write_reports(report, prefix)
+            all_files.extend(files)
+        except Exception as exc:
+            failures.append(target)
+            log_event(logger, logging.ERROR, "report_write_failed", target=target,
+                      error_type=type(exc).__name__, error=str(exc))
+            safe_print(f"[!] Could not write reports for {target}: {exc}", file=sys.stderr)
 
     safe_print(f"\n[+] All scans complete. {len(reports)}/{len(targets)} succeeded.")
     safe_print("[+] Reports written:")
