@@ -47,6 +47,8 @@ def validate_target_url(url, allow_private=False):
     if not addresses:
         raise TargetValidationError("Target hostname did not resolve to an IP address.")
     for address in addresses:
+        if address.is_multicast or address.is_unspecified or address.is_reserved:
+            raise TargetValidationError("Multicast, unspecified, and reserved IP ranges are never valid scan targets.")
         if address.is_global:
             continue
         explicitly_allowed = allow_private and (
