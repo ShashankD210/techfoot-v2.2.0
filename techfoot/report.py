@@ -46,53 +46,57 @@ SEVERITY_COLOR = {
 
 
 def compute_risk_score(all_cves):
-    """
-    Aggregate 0-100 risk score from every CVE found across all detected
-    technologies. Weighted by severity and CVSS, dampened via sqrt-like
-    scaling so 50 low-severity CVEs don't outrank 2 criticals.
-    """
+    """Treat CPE results as stronger evidence than broad keyword-only candidates."""
     if not all_cves:
-        return {"score": 0, "level": "None", "critical": 0, "high": 0, "medium": 0, "low": 0}
+        return {
+            "score": 0, "level": "None", "critical": 0, "high": 0,
+            "medium": 0, "low": 0, "cpe_correlated": 0,
+            "keyword_candidates": 0, "known_exploited_count": 0,
+        }
 
     counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "UNKNOWN": 0}
-    weighted_sum = 0
+    weighted_sum = 0.0
+    cpe_count = 0
+    keyword_count = 0
     kev_hits = 0
     for cve in all_cves:
-        sev = (cve.get("severity") or "UNKNOWN").upper()
-        if sev not in counts:
-            sev = "UNKNOWN"
-        counts[sev] = counts.get(sev, 0) + 1
-        contribution = SEVERITY_WEIGHT.get(sev, 0) * max(cve.get("cvss_score") or 0, 1)
-        if cve.get("known_exploited"):
-            # A CVE with confirmed active exploitation (CISA KEV) is a much
-            # stronger real-world risk signal than CVSS alone implies.
+        severity = (cve.get("severity") or "UNKNOWN").upper()
+        if severity not in counts:
+            severity = "UNKNOWN"
+        is_cpe = cve.get("match_type") == "cpe"
+        if is_cpe:
+            cpe_count += 1
+            counts[severity] += 1
+            weight = 1.0
+        else:
+            keyword_count += 1
+            weight = 0.2
+        contribution = SEVERITY_WEIGHT[severity] * max(cve.get("cvss_score") or 0, 1)
+        if is_cpe and cve.get("known_exploited"):
             contribution *= 2.5
             kev_hits += 1
-        weighted_sum += contribution
+        weighted_sum += contribution * weight
 
-    raw = min(weighted_sum, 400)  # cap contribution
-    score = round((raw / 400) * 100)
-
-    if kev_hits > 0:
-        level = "Critical"  # actively-exploited CVEs always mean Critical, regardless of CVSS
-    elif counts["CRITICAL"] > 0:
+    score = round((min(weighted_sum, 400) / 400) * 100)
+    if kev_hits or counts["CRITICAL"]:
         level = "Critical"
-    elif counts["HIGH"] > 0:
+    elif counts["HIGH"]:
         level = "High"
-    elif counts["MEDIUM"] > 0:
+    elif counts["MEDIUM"]:
         level = "Medium"
-    elif counts["LOW"] > 0:
+    elif counts["LOW"]:
         level = "Low"
+    elif keyword_count:
+        level = "Unverified"
     else:
         level = "Informational"
-
     return {
         "score": score, "level": level,
         "critical": counts["CRITICAL"], "high": counts["HIGH"],
         "medium": counts["MEDIUM"], "low": counts["LOW"],
+        "cpe_correlated": cpe_count, "keyword_candidates": keyword_count,
         "known_exploited_count": kev_hits,
     }
-
 
 def build_report(target, detections, cve_results, cpe_map, extras, elapsed):
     """
@@ -130,6 +134,11 @@ def build_report(target, detections, cve_results, cpe_map, extras, elapsed):
                 "description": cve.description[:400],
                 "references": cve.references,
                 "match_type": cve.match_type,
+                "match_note": (
+                    "CPE-correlated; verify affected-version and configuration applicability."
+                    if cve.match_type == "cpe" else
+                    "Keyword candidate only; product/version applicability is unverified."
+                ),
                 "known_exploited": False,   # filled in below if KEV data is available
             }
             entry["cves"].append(cve_entry)
@@ -164,7 +173,8 @@ def render_markdown(report):
                  f"{risk['critical']} critical / {risk['high']} high / "
                  f"{risk['medium']} medium / {risk['low']} low")
     lines.append("")
-    lines.append("> ⚠️ Passive/authorized-recon results only. Verify manually before acting.")
+    lines.append("> ⚠️ CPE correlation is not proof of exploitability; keyword-only matches are unverified candidates.")
+    lines.append(f"**Evidence counts:** {risk.get('cpe_correlated', 0)} CPE-correlated result(s); {risk.get('keyword_candidates', 0)} keyword-only candidate(s).")
     lines.append("")
 
     extras = report.get("extras", {})
@@ -316,7 +326,7 @@ def render_markdown(report):
 def render_html(report):
     risk = report["risk_summary"]
     risk_color = {"Critical": "#7f1d1d", "High": "#dc2626", "Medium": "#d97706",
-                  "Low": "#65a30d", "Informational": "#0891b2", "None": "#6b7280"}.get(risk["level"], "#6b7280")
+                  "Low": "#65a30d", "Informational": "#0891b2", "None": "#6b7280", "Unverified": "#6b7280"}.get(risk["level"], "#6b7280")
 
     tech_blocks = []
     for tech in report["technologies_detected"]:
@@ -335,7 +345,7 @@ def render_html(report):
               <td>{_esc(cve['match_type'])}</td>
               <td>{_esc(cve['published'][:10])}</td>
               <td>{kev_badge}</td>
-              <td>{_esc(summary)}</td>
+              <td>{_esc(summary)}<div class="muted">{_esc(cve.get('match_note', 'Verify applicability manually.'))}</div></td>
             </tr>"""
         cve_table = f"""
             <table>

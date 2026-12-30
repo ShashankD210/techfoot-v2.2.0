@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
+from .target_validation import SafeRedirectHandler, validate_target_url
+
 
 @dataclass
 class Detection:
@@ -135,15 +137,20 @@ class TechFingerprinter:
         if not verify_tls:
             self.ssl_context.check_hostname = False
             self.ssl_context.verify_mode = ssl.CERT_NONE
+        self.opener = urllib.request.build_opener(
+            SafeRedirectHandler(allow_private=allow_private),
+            urllib.request.HTTPSHandler(context=self.ssl_context),
+        )
         self.user_agent = user_agent or (
             "Mozilla/5.0 (compatible; TechFootBot/2.0; OSINT recon tool)"
         )
 
     def _get(self, path="/"):
-        url = urljoin(self.target_url, path)
+        url = validate_target_url(urljoin(self.target_url, path),
+                                  allow_private=self.allow_private)
         req = urllib.request.Request(url, headers={"User-Agent": self.user_agent})
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout, context=self.ssl_context) as resp:
+            with self.opener.open(req, timeout=self.timeout) as resp:
                 body = resp.read(500_000).decode("utf-8", errors="ignore")
                 return resp.status, dict(resp.headers), body
         except urllib.error.HTTPError as e:

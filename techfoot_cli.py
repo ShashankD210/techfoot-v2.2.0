@@ -61,6 +61,7 @@ from techfoot.port_scan import scan_common_ports
 from techfoot.cve_engine import NVDClient
 from techfoot.config import resolve_nvd_api_key
 from techfoot.report import build_report, render_markdown, render_html, render_csv, render_json, render_pdf
+from techfoot.target_validation import TargetValidationError, validate_target_url
 
 
 # safe_print() itself isn't guaranteed atomic across threads (it can issue separate
@@ -83,7 +84,8 @@ def scan_target(url, args):
     safe_print(f"\n[*] === Scanning {url} ===")
 
     # 1. Fingerprint
-    fp = TechFingerprinter(url, verify_tls=not args.insecure)
+    fp = TechFingerprinter(url, verify_tls=not args.insecure,
+                           allow_private=args.allow_private_targets)
     detections, body, exposures = fp.run(probe_paths=not args.no_probe)
     safe_print(f"[+] HTTP {fp.raw_status} — {len(detections)} technologies detected")
     for d in detections:
@@ -118,7 +120,8 @@ def scan_target(url, args):
 
     # 4. Favicon hash
     if not args.no_favicon:
-        fav = fetch_favicon_hash(url, ssl_context=fp.ssl_context)
+        fav = fetch_favicon_hash(url, ssl_context=fp.ssl_context,
+                                 allow_private=args.allow_private_targets)
         if fav:
             extras["favicon"] = fav
             safe_print(f"[+] Favicon hash: {fav['hash']}  (Shodan pivot: {fav['shodan_query']})")
@@ -255,7 +258,13 @@ def main():
                               "directory (see .env.example).")
     parser.add_argument("--max-cves", type=int, default=5, help="Max CVEs to fetch per technology")
     parser.add_argument("--insecure", action="store_true", help="Skip TLS certificate verification on requests")
+    parser.add_argument("--allow-private-targets", action="store_true",
+                        help="Allow private/loopback/link-local targets for authorized internal assessments")
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be at least 1")
+    if not 1 <= args.max_cves <= 100:
+        parser.error("--max-cves must be between 1 and 100")
 
     resolved_key = resolve_nvd_api_key(args.nvd_api_key)
     key_source = "CLI flag" if args.nvd_api_key else ("env/.env file" if resolved_key else None)
@@ -277,8 +286,19 @@ def main():
     if args.url:
         targets = [args.url]
     else:
-        with open(args.file) as f:
-            targets = [line.strip() for line in f if line.strip() and not line.startswith("#")]
+        try:
+            with open(args.file, encoding="utf-8") as f:
+                targets = [line.strip() for line in f
+                           if line.strip() and not line.lstrip().startswith("#")]
+        except OSError as e:
+            parser.error(f"could not read target file: {e}")
+
+    if not targets:
+        parser.error("no targets were supplied")
+    try:
+        targets = [validate_target_url(t, allow_private=args.allow_private_targets) for t in targets]
+    except TargetValidationError as e:
+        parser.error(f"invalid target: {e}")
 
     reports = []
     if len(targets) == 1:

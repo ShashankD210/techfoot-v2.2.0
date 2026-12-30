@@ -18,6 +18,8 @@ import urllib.error
 import urllib.request
 from urllib.parse import urljoin
 
+from .target_validation import SafeRedirectHandler, validate_target_url
+
 
 def _mmh3_x86_32(data: bytes, seed: int = 0) -> int:
     """Pure-Python MurmurHash3 (x86, 32-bit) — matches the `mmh3.hash()` output
@@ -66,22 +68,25 @@ def _mmh3_x86_32(data: bytes, seed: int = 0) -> int:
     return h1
 
 
-def fetch_favicon_hash(target_url, timeout=10, ssl_context=None, user_agent=None):
+def fetch_favicon_hash(target_url, timeout=10, ssl_context=None, user_agent=None, allow_private=False):
     """
     Fetches /favicon.ico from the target and returns:
         {"hash": <int>, "shodan_query": "http.favicon.hash:<int>", "size_bytes": N}
     or None if no favicon was found / reachable.
     """
-    url = urljoin(target_url if target_url.startswith("http") else "https://" + target_url,
-                   "/favicon.ico")
+    base_url = validate_target_url(target_url, allow_private=allow_private)
+    url = validate_target_url(urljoin(base_url, "/favicon.ico"),
+                              allow_private=allow_private)
     req = urllib.request.Request(url, headers={
         "User-Agent": user_agent or "Mozilla/5.0 (compatible; TechFootBot/2.0)"
     })
+    opener = urllib.request.build_opener(
+        SafeRedirectHandler(allow_private=allow_private),
+        urllib.request.HTTPSHandler(context=ssl_context) if ssl_context
+        else urllib.request.HTTPSHandler(),
+    )
     try:
-        kwargs = {"timeout": timeout}
-        if ssl_context:
-            kwargs["context"] = ssl_context
-        with urllib.request.urlopen(req, **kwargs) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             if resp.status != 200:
                 return None
             raw = resp.read(1_000_000)

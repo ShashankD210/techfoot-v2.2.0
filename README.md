@@ -4,7 +4,7 @@ TechFoot is a Python toolkit for identifying a target's web technology stack fro
 
 ## Legal and ethical use
 
-Use TechFoot only against systems you own or are explicitly authorized to assess, including assets explicitly in scope under a bug-bounty program or written penetration-test agreement. The default workflow performs HTTP requests and public-record lookups. The optional `--ports` mode makes active TCP connections and must only be used with explicit authorization. You are responsible for complying with applicable laws, contracts, and program scope.
+Use TechFoot only against systems you own or are explicitly authorized to assess, including assets explicitly in scope under a bug-bounty program or written penetration-test agreement. The optional `--ports` mode makes active TCP connections and must only be used with explicit authorization. You are responsible for complying with applicable laws, contracts, and program scope.
 
 ## Requirements and installation
 
@@ -13,14 +13,14 @@ Use TechFoot only against systems you own or are explicitly authorized to assess
 
 ```bash
 python -m pip install .
-# Optional PDF support
-python -m pip install ".[pdf]"
+python -m pip install ".[pdf]"  # optional PDF support
 ```
 
-Run from a checkout without installing:
+For development and tests:
 
 ```bash
-python3 techfoot_cli.py --url https://example.com
+python -m pip install -e ".[dev]"
+python -m pytest -q
 ```
 
 ## Configuration
@@ -35,13 +35,16 @@ The NVD API key is optional. TechFoot resolves it in this order: `--nvd-api-key`
 ## Quick start
 
 ```bash
-# One target
+# One public target
 techfoot --url https://example.com
 
 # Multiple authorized targets (one URL per line)
 techfoot --file targets.txt --workers 4
 
-# Skip selected, slower enrichment steps
+# Authorized internal target: explicitly opt in to private address ranges
+techfoot --url https://10.0.0.5 --allow-private-targets
+
+# Skip slower enrichment steps
 techfoot --url https://example.com --no-subdomains --no-tls-legacy-check --no-dns --no-whois
 
 # Fingerprinting without CVE lookups
@@ -53,11 +56,24 @@ techfoot --url https://example.com --ports
 
 Use `techfoot --help` for the complete CLI option list. If running from source, replace `techfoot` with `python3 techfoot_cli.py`.
 
+## Safety controls
+
+- Only HTTP and HTTPS schemes are accepted; URLs containing credentials are rejected.
+- Resolved IP addresses are checked. Private, loopback, link-local, multicast, unspecified, and reserved destinations are blocked by default. Use `--allow-private-targets` only for systems you own or are explicitly authorized to assess on internal networks.
+- Redirect destinations are revalidated before fingerprint and favicon HTTP clients follow them, preventing those clients from silently redirecting to an internal address.
+- HTTP requests and response reads have timeouts/size limits. Active port scanning remains opt-in.
+- DNS checks occur before requests, but application-level validation cannot fully eliminate DNS-rebinding or time-of-check/time-of-use races. For high-assurance use, run scans from an isolated environment and enforce egress restrictions at the network layer.
+
+## CVE interpretation
+
+TechFoot distinguishes NVD CPE-correlated results from broad keyword-only candidates. CPE correlation is stronger evidence but is not proof that a specific deployment is vulnerable; validate affected versions, configuration, platform and patch state. Keyword-only matches are unverified candidates and are weighted conservatively in the numeric triage score. CISA KEV membership means a CVE is known to be exploited in the wild, not that the scanned asset is necessarily affected.
+
 ## Capabilities
 
 | Module | Capability |
 |---|---|
 | `fingerprint.py` | Technology detection from HTTP headers, HTML, cookies, and selected well-known paths |
+| `target_validation.py` | URL/IP validation and redirect destination checks |
 | `security_headers.py` | HTTP security-header presence and configuration grading |
 | `tls_analysis.py` | TLS certificate inspection and optional legacy protocol checks |
 | `favicon_hash.py` | Shodan-compatible favicon MurmurHash3 fingerprint |
@@ -72,11 +88,16 @@ Use `techfoot --help` for the complete CLI option list. If running from source, 
 
 The CLI writes report files using the selected `--output` prefix (default: `techfoot_report`). Generated reports and target lists are local assessment data and are intentionally excluded from version control by `.gitignore`. Choose an output location appropriate for the sensitivity of your findings, and review reports before sharing them.
 
+## Quality and maintenance
+
+GitHub Actions runs tests, source compilation and package builds on Python 3.8, 3.10 and 3.12 for pushes and pull requests. Dependabot checks Python dependencies and GitHub Actions weekly. Review update pull requests and security advisories before merging.
+
 ## Development
 
 ```bash
 python -m compileall -q techfoot techfoot_cli.py
-python -m pip install .
+python -m pip install -e ".[dev]"
+python -m pytest -q
 techfoot --help
 ```
 
