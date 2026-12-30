@@ -110,7 +110,7 @@ by the deployment environment.
 
 ## Reports and data handling
 
-The CLI writes report files using the selected `--output` prefix (default: `techfoot_report`). Generated reports and target lists are local assessment data and are intentionally excluded from version control by `.gitignore`. Choose an output location appropriate for the sensitivity of your findings, and review reports before sharing them.
+The CLI writes report files using the selected `--output` prefix (default: `techfoot_report`). Each report is written to a temporary file in the destination directory and atomically replaces its final path only after the write completes, preventing interrupted writes from leaving truncated individual reports. Generated reports and target lists are local assessment data and are intentionally excluded from version control by `.gitignore`. Choose an output location appropriate for the sensitivity of your findings, and review reports before sharing them.
 
 ## Quality and maintenance
 

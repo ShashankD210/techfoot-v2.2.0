@@ -45,6 +45,7 @@ import concurrent.futures
 import logging
 import os
 import sys
+import tempfile
 import threading
 import time
 from urllib.parse import urlparse
@@ -205,18 +206,58 @@ def scan_target(url, args):
     return report
 
 
+def _atomic_write_text(path, content, newline=None):
+    """Write a text file beside its destination, then atomically replace it."""
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline=newline,
+            prefix="." + os.path.basename(path) + ".",
+            suffix=".tmp", dir=directory, delete=False,
+        ) as temporary:
+            temporary_path = temporary.name
+            temporary.write(content)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.replace(temporary_path, path)
+        temporary_path = None
+    finally:
+        if temporary_path and os.path.exists(temporary_path):
+            os.unlink(temporary_path)
+
+
 def write_reports(report, output_prefix):
-    with open(f"{output_prefix}.json", "w") as f:
-        f.write(render_json(report))
-    with open(f"{output_prefix}.md", "w") as f:
-        f.write(render_markdown(report))
-    with open(f"{output_prefix}.html", "w") as f:
-        f.write(render_html(report))
-    with open(f"{output_prefix}.csv", "w", newline="") as f:
-        f.write(render_csv(report))
-    pdf_ok = render_pdf(report, f"{output_prefix}.pdf")
-    exts = ["json", "md", "html", "csv"] + (["pdf"] if pdf_ok else [])
-    return [f"{output_prefix}.{ext}" for ext in exts]
+    """Render reports to temporary files before publishing each final file."""
+    outputs = [
+        ("json", render_json(report), None),
+        ("md", render_markdown(report), None),
+        ("html", render_html(report), None),
+        ("csv", render_csv(report), ""),
+    ]
+    written = []
+    for extension, content, newline in outputs:
+        path = f"{output_prefix}.{extension}"
+        _atomic_write_text(path, content, newline=newline)
+        written.append(path)
+
+    pdf_path = f"{output_prefix}.pdf"
+    directory = os.path.dirname(os.path.abspath(pdf_path))
+    os.makedirs(directory, exist_ok=True)
+    fd, temporary_pdf = tempfile.mkstemp(
+        prefix="." + os.path.basename(pdf_path) + ".",
+        suffix=".tmp.pdf", dir=directory,
+    )
+    os.close(fd)
+    try:
+        if render_pdf(report, temporary_pdf):
+            os.replace(temporary_pdf, pdf_path)
+            written.append(pdf_path)
+    finally:
+        if os.path.exists(temporary_pdf):
+            os.unlink(temporary_pdf)
+    return written
 
 
 def sanitize_filename(url):
