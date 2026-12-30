@@ -56,14 +56,24 @@ class NVDClient:
             try:
                 with urllib.request.urlopen(req, timeout=15) as resp:
                     return json.loads(resp.read().decode("utf-8"))
-            except urllib.error.HTTPError as e:
-                if e.code == 429 and attempt < self.max_retries - 1:
-                    time.sleep(delay)
-                    delay *= 2
-                    continue
-                return None
-            except Exception:
-                return None
+            except urllib.error.HTTPError as exc:
+                # Retry rate limits and transient server failures, but do not
+                # retry permanent client errors such as 400/401/403/404.
+                retryable = exc.code == 429 or 500 <= exc.code <= 599
+                if not retryable or attempt >= self.max_retries - 1:
+                    return None
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                try:
+                    wait = max(0.0, float(retry_after)) if retry_after else delay
+                except (TypeError, ValueError):
+                    wait = delay
+                time.sleep(wait)
+                delay = max(delay * 2, wait * 2)
+            except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+                if attempt >= self.max_retries - 1:
+                    return None
+                time.sleep(delay)
+                delay *= 2
         return None
 
     # -- CPE resolution --------------------------------------------------

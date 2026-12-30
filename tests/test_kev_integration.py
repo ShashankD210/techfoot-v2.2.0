@@ -51,6 +51,13 @@ class CISAKEVResponseIntegrationTests(unittest.TestCase):
         self.assertEqual(result["matches"], {})
         self.assertIsNone(result["catalog_count"])
 
+    def test_malformed_feed_is_not_cached_as_empty_catalog(self):
+        with patch("techfoot.kev_check.urllib.request.urlopen",
+                   return_value=FakeResponse({"unexpected": []})):
+            result = kev_check.check_kev(["CVE-2024-12345"])
+        self.assertFalse(result["available"])
+        self.assertIsNone(kev_check._cache["data"])
+
 
 if __name__ == "__main__":
     unittest.main()

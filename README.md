@@ -114,7 +114,7 @@ The CLI writes report files using the selected `--output` prefix (default: `tech
 
 ## Quality and maintenance
 
-GitHub Actions runs tests, source compilation and package builds on Python 3.8, 3.10 and 3.12 for pushes and pull requests. Dependabot checks Python dependencies and GitHub Actions weekly, and CI runs a pip-audit vulnerability check against the installed dependency set. Actions are pinned to verified commit SHAs. Tag-based releases publish source/wheel artifacts and GitHub build-provenance attestations; verify attestations before trusting downloaded artifacts. The CLI supports `--log-format json` and `--log-file PATH`, and returns a non-zero exit status if any target scan fails. Review update pull requests and security advisories before merging.
+GitHub Actions runs tests, source compilation and package builds on Python 3.8, 3.10 and 3.12 for pushes and pull requests. Dependabot checks Python dependencies and GitHub Actions weekly, and CI runs a pip-audit vulnerability check against the installed dependency set. Actions are pinned to verified commit SHAs. Tag-based releases publish source/wheel artifacts, a `SHA256SUMS` manifest, and GitHub build-provenance attestations; verify checksums and attestations before trusting downloaded artifacts. NVD requests retry transient rate-limit/server/network failures with bounded backoff, and structured logs redact URL query strings. The CLI supports `--log-format json` and `--log-file PATH`, and returns a non-zero exit status if any target scan fails. Review update pull requests and security advisories before merging.
 
 ## Development
 
