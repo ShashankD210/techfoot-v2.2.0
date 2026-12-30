@@ -32,7 +32,10 @@ dependencies = []
 
 [project.optional-dependencies]
 pdf = ["weasyprint"]
-dev = ["pytest>=7,<8"]
+dev = [
+    "pytest>=7,<9; python_version < '3.10'",
+    "pytest>=7,<10; python_version >= '3.10'",
+]
 
 [project.scripts]
 techfoot = "techfoot_cli:main"
