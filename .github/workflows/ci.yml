@@ -46,7 +46,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install project and audit tool
@@ -54,4 +54,4 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]" pip-audit
       - name: Audit installed dependencies
-        run: pip-audit --strict
+        run: pip-audit --strict --skip-editable
