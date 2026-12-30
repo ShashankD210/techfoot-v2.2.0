@@ -42,6 +42,7 @@ Get a free NVD API key: https://nvd.nist.gov/developers/request-an-api-key
 
 import argparse
 import concurrent.futures
+import logging
 import os
 import sys
 import threading
@@ -62,6 +63,9 @@ from techfoot.cve_engine import NVDClient
 from techfoot.config import resolve_nvd_api_key
 from techfoot.report import build_report, render_markdown, render_html, render_csv, render_json, render_pdf
 from techfoot.target_validation import TargetValidationError, validate_target_url
+from techfoot.logging_utils import configure_logging, log_event
+
+logger = logging.getLogger("techfoot")
 
 
 # safe_print() itself isn't guaranteed atomic across threads (it can issue separate
@@ -82,6 +86,7 @@ def scan_target(url, args):
     parsed = urlparse(url if url.startswith("http") else "https://" + url)
     hostname = parsed.hostname
     safe_print(f"\n[*] === Scanning {url} ===")
+    log_event(logger, logging.INFO, "scan_started", target=url)
 
     # 1. Fingerprint
     fp = TechFingerprinter(url, verify_tls=not args.insecure,
@@ -193,6 +198,7 @@ def scan_target(url, args):
 
     elapsed = time.time() - start
     report = build_report(url, detections, cve_results, cpe_map, extras, elapsed)
+    log_event(logger, logging.INFO, "scan_completed", target=url, duration_seconds=round(elapsed, 3), risk=report["risk_summary"]["level"], cve_count=report["total_cves"])
     safe_print(f"[+] Scan of {url} complete in {elapsed:.1f}s — "
           f"risk: {report['risk_summary']['level']} ({report['risk_summary']['score']}/100), "
           f"{report['total_cves']} CVE(s) total")
@@ -230,6 +236,10 @@ def main():
 
     parser.add_argument("-o", "--output", default="techfoot_report",
                          help="Output file prefix (writes .json/.md/.html/.csv/.pdf)")
+    parser.add_argument("--log-format", choices=("text", "json"), default="text",
+                        help="Structured log output format (default: text)")
+    parser.add_argument("--log-file", default=None,
+                        help="Optional path for scan logs (default: stderr)")
     parser.add_argument("--workers", type=int, default=3,
                          help="Concurrent target scans when using -f (default 3)")
 
@@ -261,6 +271,7 @@ def main():
     parser.add_argument("--allow-private-targets", action="store_true",
                         help="Allow private/loopback/link-local targets for authorized internal assessments")
     args = parser.parse_args()
+    configure_logging(log_format=args.log_format, log_file=args.log_file)
     if args.workers < 1:
         parser.error("--workers must be at least 1")
     if not 1 <= args.max_cves <= 100:
@@ -301,8 +312,15 @@ def main():
         parser.error(f"invalid target: {e}")
 
     reports = []
+    failures = []
     if len(targets) == 1:
-        reports.append((targets[0], scan_target(targets[0], args)))
+        try:
+            reports.append((targets[0], scan_target(targets[0], args)))
+        except Exception as exc:
+            failures.append(targets[0])
+            log_event(logger, logging.ERROR, "scan_failed", target=targets[0],
+                      error_type=type(exc).__name__, error=str(exc))
+            safe_print(f"[!] Scan of {targets[0]} failed: {exc}", file=sys.stderr)
     else:
         safe_print(f"[*] Scanning {len(targets)} targets with {args.workers} concurrent workers...")
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -312,6 +330,9 @@ def main():
                 try:
                     reports.append((t, future.result()))
                 except Exception as e:
+                    failures.append(t)
+                    log_event(logger, logging.ERROR, "scan_failed", target=t,
+                              error_type=type(e).__name__, error=str(e))
                     safe_print(f"[!] Scan of {t} failed: {e}", file=sys.stderr)
 
     all_files = []
@@ -327,7 +348,11 @@ def main():
     safe_print("[+] Reports written:")
     for f in all_files:
         safe_print(f"    - {f}")
+    if failures:
+        safe_print(f"[!] {len(failures)} target(s) failed; see logs for details.", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
